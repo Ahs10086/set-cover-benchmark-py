@@ -87,9 +87,23 @@ def solve(data):
                     counts[j] -= r
                 x ^= b
             active &= ~frozen
+        # Greedy upper bound; if it already meets the water-filling lower
+        # bound, no search (or gradient improvement) is needed.
+        u = full
+        g = 0
+        while u:
+            gains = [(m & u).bit_count() for m in kept]
+            best = max(gains)
+            u &= ~kept[gains.index(best)]
+            g += 1
+        smax0 = kept[0].bit_count()
+        if g == max(ceil(sum(w) - 1e-7), (U + smax0 - 1) // smax0):
+            out.append(str(g))
+            continue
         # Improve w by penalty-gradient ascent on
         # sum(w) - 25 * sum(max(0, load - 1)^2), then rescale to feasible.
-        for _ in range(10):
+        # Small instances search fast enough without it.
+        for _ in range(10 if U >= 28 else 0):
             loads = [sum(map(w.__getitem__, es)) for es in elems]
             viol = [l - 1.0 if l > 1.0 else 0.0 for l in loads]
             grad = [1.0 - 50.0 * sum(map(viol.__getitem__, coverers[e]))
@@ -140,14 +154,6 @@ def solve(data):
             pk += 1
             u &= ~conflict[e]
         lb = max(ceil(wsum - 1e-7), (U + smax - 1) // smax, pk)
-        # Greedy upper bound; often meets the lower bound.
-        u = full
-        g = 0
-        while u:
-            gains = [(m & u).bit_count() for m in sets]
-            best = max(gains)
-            u &= ~sets[gains.index(best)]
-            g += 1
         if g == lb:
             out.append(str(g))
             continue
